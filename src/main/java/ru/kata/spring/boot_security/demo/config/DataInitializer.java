@@ -50,7 +50,7 @@ public class DataInitializer implements ApplicationRunner {
             user.setLastName(lastName);
             user.setAge(age);
             user.setEmail(email);
-            user.setPassword(password); // Пароль закодируется в createUserWithRoles
+            user.setPassword(password);
 
             userService.createUserWithRoles(user, roles);
         }

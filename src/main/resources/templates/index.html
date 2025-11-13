@@ -1,80 +1,61 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>User Management - Login</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+
+    <!-- Bootstrap CSS -->
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" integrity="sha384-ggOyR0iXCbMQv3Xipma34MD+dH/1fQ784/j6cY/iJTQUOhcWr7x9JvoRxT2MZw1T" crossorigin="anonymous">
+
+    <title>Login page</title>
     <style>
         body {
-            background-color: #f8f9fa;
+            padding-top: 40px;
+            padding-bottom: 40px;
+            background-color: #eee;
         }
-        .login-container {
-            max-width: 400px;
-            margin: 100px auto;
-            padding: 20px;
-            background-color: white;
-            border-radius: 8px;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+
+        .form-signin {
+            max-width: 330px;
+            padding: 15px;
+            margin: 0 auto;
+        }
+
+        .alert {
+            max-width: 330px;
+            margin: 0 auto 20px auto;
         }
     </style>
 </head>
 <body>
-<div class="login-container">
-    <h2 class="text-center mb-4">Please sign in</h2>
-    <form id="login-form">
-        <div class="mb-3">
-            <label for="email" class="form-label">Email address</label>
-            <input type="email" class="form-control" id="email" required>
+<div class="container">
+    <!-- Сообщения об ошибках -->
+    <div th:if="${param.error}" class="alert alert-danger">
+        Invalid email or password!
+    </div>
+    <div th:if="${param.logout}" class="alert alert-success">
+        You have been logged out successfully.
+    </div>
+
+    <form class="form-signin" method="post" th:action="@{/login}">
+        <h2 class="form-signin-heading text-center">Please sign in</h2>
+
+        <!-- CSRF Token (ВАЖНО для Spring Security) -->
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+
+        <div class="form-group">
+            <input type="email" name="username" class="form-control" placeholder="Email address" required autofocus>
         </div>
-        <div class="mb-3">
-            <label for="password" class="form-label">Password</label>
-            <input type="password" class="form-control" id="password" required>
+        <div class="form-group">
+            <input type="password" name="password" class="form-control" placeholder="Password" required>
         </div>
-        <button type="submit" class="btn btn-primary w-100">Sign in</button>
+        <button class="btn btn-lg btn-primary btn-block" type="submit">Sign in</button>
     </form>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-    // Данные пользователей (имитация базы данных)
-    const users = [
-        { id: 2, firstName: "admin", lastName: "admin", age: 35, email: "admin@mail.ru", password: "admin123", roles: ["ADMIN", "USER"] },
-        { id: 3, firstName: "user", lastName: "user", age: 30, email: "user@mail.ru", password: "user123", roles: ["USER"] },
-        { id: 8, firstName: "111", lastName: "111", age: 111, email: "111@mail.ru", password: "111", roles: ["ADMIN", "USER"] }
-    ];
-
-    document.getElementById('login-form').addEventListener('submit', function(e) {
-        e.preventDefault();
-        const email = document.getElementById('email').value;
-        const password = document.getElementById('password').value;
-
-        // Поиск пользователя
-        const user = users.find(u => u.email === email && u.password === password);
-
-        if (user) {
-            // Сохраняем данные пользователя в sessionStorage
-            sessionStorage.setItem('currentUser', JSON.stringify(user));
-            sessionStorage.setItem('users', JSON.stringify(users));
-
-            // Перенаправляем в зависимости от роли
-            if (user.roles.includes('ADMIN')) {
-                window.location.href = 'admin.html';
-            } else {
-                window.location.href = 'user-info.html';
-            }
-        } else {
-            alert('Invalid email or password');
-        }
-    });
-
-    // Загружаем данные пользователей при загрузке страницы
-    window.addEventListener('load', function() {
-        const savedUsers = sessionStorage.getItem('users');
-        if (!savedUsers) {
-            sessionStorage.setItem('users', JSON.stringify(users));
-        }
-    });
-</script>
+<!-- Optional JavaScript -->
+<script src="https://code.jquery.com/jquery-3.3.1.slim.min.js" integrity="sha384-q8i/X+965DzO0rT7abK41JStQIAqVgRVzpbzo5smXKp4YfRvH+8abtTE1Pi6jizo" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js" integrity="sha384-UO2eT0CpHqdSJQ6hJty5KVphtPhzWj9WO1clHTMGa3JDZwrnQq4sF86dIHNDz0W1" crossorigin="anonymous"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js" integrity="sha384-JjSmVgyd0p3pXB1rRibZUAYoIIy6OrQ6VrjIEaFf/nJGzIxFDsf4x0xIM+B07jRM" crossorigin="anonymous"></script>
 </body>
 </html>

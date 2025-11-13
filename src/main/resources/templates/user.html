@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" integrity="sha384-ggOyR0iXCbMQv3Xipma34MD+dH/1fQ784/j6cY/iJTQUOhcWr7x9JvoRxT2MZw1T" crossorigin="anonymous">
+
+    <!-- CSRF Meta Tags -->
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+
+    <title>User page</title>
+    <style>
+        .sidebar {
+            position: fixed;
+            height: 100vh;
+            background: #F8F8F8;
+        }
+        .loading-spinner {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+    </style>
+</head>
+<body>
+
+<header class="container-fluid bg-dark">
+    <div class="d-flex bd-highlight align-items-center">
+        <div class="p-2 w-100 bd-highlight text-white">
+            <span class="font-weight-bold" id="userEmail">Loading...</span>
+            with roles:
+            <span id="userRole">Loading...</span>
+        </div>
+        <div class="p-2 flex-shrink-1 bd-highlight">
+            <form action="/logout" method="post" class="d-inline">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
+            </form>
+        </div>
+    </div>
+</header>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-2 p-0 py-3">
+            <div class="nav-link bg-primary text-white">User</div>
+        </div>
+        <div class="col-10 offset-2 sidebar">
+            <div class="container-fluid bg-light px-4 py-3">
+                <h1>User information-page</h1>
+                <div class="card">
+                    <div class="card-header py-3">
+                        <div class="h4 m-0">About user</div>
+                    </div>
+                    <div class="card-body">
+                        <div id="loading" class="loading-spinner">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="sr-only">Loading...</span>
+                            </div>
+                            <p class="mt-2 mb-0">Loading user information...</p>
+                        </div>
+
+                        <div id="errorMessage" class="alert alert-danger text-center" style="display: none;">
+                            <strong>Error:</strong> <span id="errorText">Failed to load user information</span>
+                        </div>
+
+                        <table class="table table-striped border-top" id="userTable" style="display: none;">
+                            <thead class="thead-dark">
+                            <tr>
+                                <th scope="col">ID</th>
+                                <th scope="col">First Name</th>
+                                <th scope="col">Last Name</th>
+                                <th scope="col">Age</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Role</th>
+                            </tr>
+                            </thead>
+                            <tbody id="userInfo"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ПРОСТОЙ JavaScript - ТОЛЬКО ОДИН ЗАПРОС К /api/user
+    document.addEventListener("DOMContentLoaded", function () {
+        console.log("DEBUG: Loading user data...");
+        loadUserData();
+    });
+
+    async function loadUserData() {
+        try {
+            showLoadingState();
+
+            // ВАЖНО: Только один запрос к user API
+            console.log("DEBUG: Fetching from /api/user");
+            const response = await fetch("/api/user");
+
+            console.log("DEBUG: Response status:", response.status);
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            const user = await response.json();
+            console.log("DEBUG: User data received:", user);
+            displayUserData(user);
+
+        } catch (error) {
+            console.error("Error loading user data:", error);
+            showErrorState("Failed to load user data: " + error.message);
+        }
+    }
+
+    function displayUserData(user) {
+        if (!user) {
+            showErrorState("No user data received");
+            return;
+        }
+
+        // Обновляем заголовок
+        document.getElementById("userEmail").textContent = user.email;
+        document.getElementById("userRole").textContent = user.roles.map(role =>
+            role.name.replace('ROLE_', '')
+        ).join(', ');
+
+        // Создаем строку таблицы
+        const tableUser = `
+            <tr style="background-color: #f8f9fa;">
+                <td>${user.id}</td>
+                <td>${user.firstName}</td>
+                <td>${user.lastName}</td>
+                <td>${user.age}</td>
+                <td>${user.email}</td>
+                <td>
+                    ${user.roles.map(role =>
+            `<span class="badge badge-secondary mr-1">${role.name.replace('ROLE_', '')}</span>`
+        ).join('')}
+                </td>
+            </tr>`;
+
+        document.getElementById("userInfo").innerHTML = tableUser;
+
+        // Показываем таблицу, скрываем загрузку
+        document.getElementById("loading").style.display = 'none';
+        document.getElementById("userTable").style.display = 'table';
+
+        console.log("DEBUG: User data displayed successfully");
+    }
+
+    function showLoadingState() {
+        document.getElementById("loading").style.display = 'flex';
+        document.getElementById("errorMessage").style.display = 'none';
+        document.getElementById("userTable").style.display = 'none';
+    }
+
+    function showErrorState(message) {
+        document.getElementById("loading").style.display = 'none';
+        document.getElementById("errorMessage").style.display = 'block';
+        document.getElementById("errorText").textContent = message;
+        document.getElementById("userTable").style.display = 'none';
+
+        document.getElementById("userEmail").textContent = "Error";
+        document.getElementById("userRole").textContent = "Error";
+    }
+</script>
+
+<script src="https://code.jquery.com/jquery-3.3.1.slim.min.js" integrity="sha384-q8i/X+965DzO0rT7abK41JStQIAqVgRVzpbzo5smXKp4YfRvH+8abtTE1Pi6jizo" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js" integrity="sha384-UO2eT0CpHqdSJQ6hJty5KVphtPhzWj9WO1clHTMGa3JDZwrnQq4sF86dIHNDz0W1" crossorigin="anonymous"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js" integrity="sha384-JjSmVgyd0p3pXB1rRibZUAYoIIy6OrQ6VrjIEaFf/nJGzIxFDsf4x0xIM+B07jRM" crossorigin="anonymous"></script>
+</body>
+</html>

@@ -6,6 +6,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.kata.spring.boot_security.demo.dto.CreateUserRequest;
+import ru.kata.spring.boot_security.demo.dto.UpdateUserRequest;
 import ru.kata.spring.boot_security.demo.entity.Role;
 import ru.kata.spring.boot_security.demo.entity.User;
 import ru.kata.spring.boot_security.demo.repository.RoleRepository;
@@ -19,6 +21,9 @@ import java.util.Set;
 @Service
 @Transactional(readOnly = true)
 public class UserServiceImpl implements UserDetailsService, UserService {
+
+    private static final String ROLE_PREFIX = "ROLE_";
+    private static final String DEFAULT_ROLE = "ROLE_USER";
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -43,19 +48,7 @@ public class UserServiceImpl implements UserDetailsService, UserService {
     public User createUserWithRoles(User user, List<String> roles) {
         validateUserCreation(user);
 
-        Set<Role> userRoles = new HashSet<>();
-
-        if (roles != null && !roles.isEmpty()) {
-            for (String roleName : roles) {
-                Role role = roleRepository.findByName("ROLE_" + roleName)
-                        .orElseThrow(() -> new IllegalArgumentException("Role not found: " + roleName));
-                userRoles.add(role);
-            }
-        } else {
-            Role userRole = roleRepository.findByName("ROLE_USER")
-                    .orElseThrow(() -> new IllegalStateException("Default role ROLE_USER not found"));
-            userRoles.add(userRole);
-        }
+        Set<Role> userRoles = resolveRoles(roles);
 
         user.setRoles(userRoles);
         user.setPassword(passwordEncoder.encode(user.getPassword()));
@@ -67,43 +60,33 @@ public class UserServiceImpl implements UserDetailsService, UserService {
     public void updateUserWithRoles(Long id, String firstName, String lastName, int age,
                                     String email, String password, List<String> roles) {
 
-        User user = new User();
-        user.setId(id);
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("User not found with id: " + id));
+
+        if (!user.getEmail().equals(email) && userRepository.existsByEmail(email)) {
+            throw new IllegalArgumentException("Email " + email + " is already taken");
+        }
+
         user.setFirstName(firstName);
         user.setLastName(lastName);
         user.setAge(age);
         user.setEmail(email);
 
-        updateUserWithRoles(user, password, roles);
+        if (password != null && !password.trim().isEmpty()) {
+            user.setPassword(passwordEncoder.encode(password.trim()));
+        }
+
+        Set<Role> newRoles = resolveRoles(roles);
+        user.setRoles(newRoles);
+
+        userRepository.save(user);
     }
 
-    @Transactional
     @Override
+    @Transactional
     public void updateUserWithRoles(User user, String password, List<String> roles) {
-        User existingUser = findUserById(user.getId());
-        validateUserUpdate(user, existingUser);
-
-        existingUser.setFirstName(user.getFirstName());
-        existingUser.setLastName(user.getLastName());
-        existingUser.setAge(user.getAge());
-        existingUser.setEmail(user.getEmail());
-
-        if (password != null && !password.isBlank() &&
-                !passwordEncoder.matches(password, existingUser.getPassword())) {
-            existingUser.setPassword(passwordEncoder.encode(password));
-        }
-
-        if (roles != null && !roles.isEmpty()) {
-            Set<Role> userRoles = new HashSet<>();
-            for (String roleName : roles) {
-                Role role = roleRepository.findByName("ROLE_" + roleName)
-                        .orElseThrow(() -> new IllegalArgumentException("Role not found: " + roleName));
-                userRoles.add(role);
-            }
-            existingUser.setRoles(userRoles);
-        }
-
-        userRepository.save(existingUser);
+        updateUserWithRoles(user.getId(), user.getFirstName(), user.getLastName(),
+                user.getAge(), user.getEmail(), password, roles);
     }
 
     @Override
@@ -134,6 +117,30 @@ public class UserServiceImpl implements UserDetailsService, UserService {
         userRepository.deleteById(id);
     }
 
+    @Override
+    @Transactional
+    public User createUserFromRequest(CreateUserRequest createRequest) {
+        User user = new User();
+        user.setFirstName(createRequest.getFirstName());
+        user.setLastName(createRequest.getLastName());
+        user.setAge(createRequest.getAge());
+        user.setEmail(createRequest.getEmail());
+        user.setPassword(createRequest.getPassword());
+
+        return createUserWithRoles(user, createRequest.getRoles());
+    }
+
+    @Override
+    @Transactional
+    public void updateUserFromRequest(Long id, UpdateUserRequest updateRequest) {
+        updateUserWithRoles(id,
+                updateRequest.getFirstName(),
+                updateRequest.getLastName(),
+                updateRequest.getAge(),
+                updateRequest.getEmail(),
+                updateRequest.getPassword(),
+                updateRequest.getRoles());
+    }
 
     private void validateUserCreation(User user) {
         if (userRepository.existsByEmail(user.getEmail())) {
@@ -145,10 +152,22 @@ public class UserServiceImpl implements UserDetailsService, UserService {
         }
     }
 
-    private void validateUserUpdate(User user, User existingUser) {
-        if (!existingUser.getEmail().equals(user.getEmail()) &&
-                userRepository.existsByEmail(user.getEmail())) {
-            throw new IllegalArgumentException("Email " + user.getEmail() + " is already taken");
+    private Set<Role> resolveRoles(List<String> roles) {
+        Set<Role> userRoles = new HashSet<>();
+
+        if (roles != null && !roles.isEmpty()) {
+            for (String roleName : roles) {
+                String fullRoleName = roleName.startsWith(ROLE_PREFIX) ? roleName : ROLE_PREFIX + roleName;
+                Role role = roleRepository.findByName(fullRoleName)
+                        .orElseThrow(() -> new IllegalArgumentException("Role not found: " + roleName));
+                userRoles.add(role);
+            }
+        } else {
+            Role userRole = roleRepository.findByName(DEFAULT_ROLE)
+                    .orElseThrow(() -> new IllegalStateException("Default role " + DEFAULT_ROLE + " not found"));
+            userRoles.add(userRole);
         }
+
+        return userRoles;
     }
 }

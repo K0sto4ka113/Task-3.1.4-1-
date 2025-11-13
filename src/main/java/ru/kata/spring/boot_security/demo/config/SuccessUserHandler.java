@@ -8,8 +8,7 @@ import org.springframework.stereotype.Component;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Collection;
 
 @Component
 public class SuccessUserHandler implements AuthenticationSuccessHandler {
@@ -19,17 +18,15 @@ public class SuccessUserHandler implements AuthenticationSuccessHandler {
                                         HttpServletResponse response,
                                         Authentication authentication) throws IOException {
 
-        List<String> roles = authentication.getAuthorities()
-                .stream()
-                .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.toList());
+        Collection<? extends GrantedAuthority> authorities = authentication.getAuthorities();
 
-        if (roles.contains("ROLE_ADMIN")) {
+        boolean isAdmin = authorities.stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+
+        if (isAdmin) {
             response.sendRedirect("/admin");
-        } else if (roles.contains("ROLE_USER")) {
-            response.sendRedirect("/user");
         } else {
-            response.sendRedirect("/");
+            response.sendRedirect("/user");
         }
     }
 }
